@@ -1,0 +1,622 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.phone_number != null
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'aabhishekkumarpathak@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en', 'hi', 'bho', 'mr', 'pa'];
+    }
+
+    // 3. Entity Validation Blueprints (zero existing()/diff() references)
+    function isValidAdminRecord(data, uidParam) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uidParam &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFarmerProfile(data, uidParam) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'mobile', 'state', 'district', 'language',
+          'landSizeAcres', 'soilType', 'mainCrops', 'farmLat', 'farmLng',
+          'locationGranted', 'subscriptionStatus', 'subscriptionPlan',
+          'subscriptionExpiresAt', 'aiChecksToday', 'aiLastCheckDate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'fullName', 'mobile', 'state', 'district', 'village', 'language',
+          'landSizeAcres', 'soilType', 'mainCrops', 'farmLat', 'farmLng',
+          'locationGranted', 'subscriptionStatus', 'subscriptionPlan',
+          'subscriptionExpiresAt', 'aiChecksToday', 'aiLastCheckDate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == uidParam &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.mobile is string && data.mobile.size() <= 20 &&
+        data.state is string && data.state.size() >= 1 && data.state.size() <= 80 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 80 &&
+        (!('village' in data.keys()) || (data.village is string && data.village.size() <= 80)) &&
+        isValidLanguage(data.language) &&
+        data.landSizeAcres is number && data.landSizeAcres >= 0 && data.landSizeAcres <= 10000 &&
+        data.soilType is string && data.soilType.size() >= 1 && data.soilType.size() <= 60 &&
+        data.mainCrops is list && data.mainCrops.size() <= 10 &&
+        (data.mainCrops.size() == 0 || (data.mainCrops[0] is string && data.mainCrops[0].size() <= 40)) &&
+        data.farmLat is number && data.farmLat >= -90 && data.farmLat <= 90 &&
+        data.farmLng is number && data.farmLng >= -180 && data.farmLng <= 180 &&
+        data.locationGranted is bool &&
+        data.subscriptionStatus in ['free', 'active', 'cancelled'] &&
+        data.subscriptionPlan is string && data.subscriptionPlan.size() >= 1 && data.subscriptionPlan.size() <= 60 &&
+        data.subscriptionExpiresAt is string && data.subscriptionExpiresAt.size() <= 40 &&
+        data.aiChecksToday is int && data.aiChecksToday >= 0 && data.aiChecksToday <= 1000 &&
+        data.aiLastCheckDate is string && data.aiLastCheckDate.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionPayment(data, paymentIdParam) {
+      return data.keys().hasAll([
+          'id', 'uid', 'farmerName', 'planName', 'amountInr', 'paymentMethod',
+          'transactionRef', 'status', 'periodStart', 'periodEnd', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'farmerName', 'planName', 'amountInr', 'paymentMethod',
+          'transactionRef', 'status', 'periodStart', 'periodEnd', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == paymentIdParam &&
+        isValidId(data.uid) &&
+        data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 120 &&
+        data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 60 &&
+        data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 100000 &&
+        data.paymentMethod in ['UPI', 'Card', 'NetBanking'] &&
+        data.transactionRef is string && data.transactionRef.size() >= 4 && data.transactionRef.size() <= 80 &&
+        data.status in ['active', 'cancelled', 'expired'] &&
+        data.periodStart is string && data.periodStart.size() <= 40 &&
+        data.periodEnd is string && data.periodEnd.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDiagnosis(data, diagnosisIdParam) {
+      return data.keys().hasAll([
+          'id', 'uid', 'cropName', 'issueDetected', 'confidence', 'severity',
+          'summary', 'treatment', 'safeDosage', 'expertNeeded', 'language', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'cropName', 'issueDetected', 'confidence', 'severity',
+          'summary', 'treatment', 'safeDosage', 'expertNeeded', 'language', 'createdAt'
+        ]) &&
+        isValidId(data.id) && data.id == diagnosisIdParam &&
+        isValidId(data.uid) &&
+        data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80 &&
+        data.issueDetected is string && data.issueDetected.size() >= 1 && data.issueDetected.size() <= 160 &&
+        data.confidence is number && data.confidence >= 0 && data.confidence <= 100 &&
+        data.severity in ['low', 'moderate', 'high'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1200 &&
+        data.treatment is string && data.treatment.size() >= 1 && data.treatment.size() <= 1200 &&
+        data.safeDosage is string && data.safeDosage.size() >= 1 && data.safeDosage.size() <= 800 &&
+        data.expertNeeded is bool &&
+        isValidLanguage(data.language) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProfitCalc(data, calcIdParam) {
+      return data.keys().hasAll([
+          'id', 'uid', 'cropName', 'landSizeAcres', 'totalInvestment',
+          'estimatedProductionQtl', 'expectedPricePerQtl', 'totalRevenue',
+          'estimatedProfit', 'breakEvenPrice', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'cropName', 'landSizeAcres', 'totalInvestment',
+          'estimatedProductionQtl', 'expectedPricePerQtl', 'totalRevenue',
+          'estimatedProfit', 'breakEvenPrice', 'createdAt'
+        ]) &&
+        isValidId(data.id) && data.id == calcIdParam &&
+        isValidId(data.uid) &&
+        data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80 &&
+        data.landSizeAcres is number && data.landSizeAcres > 0 && data.landSizeAcres <= 10000 &&
+        data.totalInvestment is number && data.totalInvestment >= 0 &&
+        data.estimatedProductionQtl is number && data.estimatedProductionQtl >= 0 &&
+        data.expectedPricePerQtl is number && data.expectedPricePerQtl >= 0 &&
+        data.totalRevenue is number && data.totalRevenue >= 0 &&
+        data.estimatedProfit is number &&
+        data.breakEvenPrice is number && data.breakEvenPrice >= 0 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStoreProduct(data, productIdParam) {
+      return data.keys().hasAll([
+          'id', 'name', 'nameHi', 'category', 'sellerName', 'sellerLicenseNo',
+          'registrationCode', 'priceInr', 'unit', 'stockQty', 'imageKey',
+          'description', 'descriptionHi', 'complianceVerified', 'inStock',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'nameHi', 'category', 'sellerName', 'sellerLicenseNo',
+          'registrationCode', 'priceInr', 'unit', 'stockQty', 'imageKey',
+          'description', 'descriptionHi', 'complianceVerified', 'inStock',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == productIdParam &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.nameHi is string && data.nameHi.size() >= 1 && data.nameHi.size() <= 140 &&
+        data.category in ['seeds', 'fertilizers', 'pesticides', 'organic', 'equipment', 'irrigation'] &&
+        data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 120 &&
+        data.sellerLicenseNo is string && data.sellerLicenseNo.size() >= 1 && data.sellerLicenseNo.size() <= 80 &&
+        data.registrationCode is string && data.registrationCode.size() >= 1 && data.registrationCode.size() <= 80 &&
+        data.priceInr is number && data.priceInr > 0 && data.priceInr <= 500000 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 40 &&
+        data.stockQty is int && data.stockQty >= 0 && data.stockQty <= 100000 &&
+        data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 80 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+        data.descriptionHi is string && data.descriptionHi.size() >= 1 && data.descriptionHi.size() <= 1000 &&
+        data.complianceVerified is bool && data.complianceVerified == true &&
+        data.inStock is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStoreOrder(data, orderIdParam) {
+      return data.keys().hasAll([
+          'id', 'uid', 'farmerName', 'mobile', 'deliveryAddress', 'state',
+          'district', 'pincode', 'itemsSummary', 'totalInr', 'paymentMethod',
+          'paymentStatus', 'orderStatus', 'trackingNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'farmerName', 'mobile', 'deliveryAddress', 'state',
+          'district', 'pincode', 'itemsSummary', 'totalInr', 'paymentMethod',
+          'paymentStatus', 'orderStatus', 'trackingNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == orderIdParam &&
+        isValidId(data.uid) &&
+        data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 120 &&
+        data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 20 &&
+        data.deliveryAddress is string && data.deliveryAddress.size() >= 4 && data.deliveryAddress.size() <= 300 &&
+        data.state is string && data.state.size() >= 1 && data.state.size() <= 80 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 80 &&
+        data.pincode is string && data.pincode.size() >= 6 && data.pincode.size() <= 10 &&
+        data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 20 &&
+        data.itemsSummary[0] is string && data.itemsSummary[0].size() <= 160 &&
+        data.totalInr is number && data.totalInr > 0 && data.totalInr <= 1000000 &&
+        data.paymentMethod in ['UPI', 'Card', 'COD'] &&
+        data.paymentStatus in ['paid', 'pending_cod', 'refunded'] &&
+        data.orderStatus in ['placed', 'packed', 'dispatched', 'delivered', 'cancelled'] &&
+        data.trackingNote is string && data.trackingNote.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComplaint(data, complaintIdParam) {
+      return data.keys().hasAll([
+          'id', 'uid', 'farmerName', 'mobile', 'orderId', 'subject',
+          'message', 'status', 'adminResponse', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'farmerName', 'mobile', 'orderId', 'subject',
+          'message', 'status', 'adminResponse', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == complaintIdParam &&
+        isValidId(data.uid) &&
+        data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 120 &&
+        data.mobile is string && data.mobile.size() <= 20 &&
+        data.orderId is string && data.orderId.size() <= 128 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 4 && data.message.size() <= 1500 &&
+        data.status in ['open', 'in_review', 'resolved'] &&
+        data.adminResponse is string && data.adminResponse.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAgriGuide(data, guideIdParam) {
+      return data.keys().hasAll([
+          'id', 'title', 'titleHi', 'category', 'crop', 'npkRatio',
+          'scheduleSummary', 'dosageGuide', 'applicationMethod', 'isOrganic',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'titleHi', 'category', 'crop', 'npkRatio',
+          'scheduleSummary', 'dosageGuide', 'applicationMethod', 'isOrganic',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == guideIdParam &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.titleHi is string && data.titleHi.size() >= 2 && data.titleHi.size() <= 160 &&
+        data.category in ['organic', 'chemical', 'npk', 'micronutrients', 'seeds', 'schedule'] &&
+        data.crop is string && data.crop.size() >= 1 && data.crop.size() <= 80 &&
+        data.npkRatio is string && data.npkRatio.size() <= 40 &&
+        data.scheduleSummary is string && data.scheduleSummary.size() >= 2 && data.scheduleSummary.size() <= 800 &&
+        data.dosageGuide is string && data.dosageGuide.size() >= 2 && data.dosageGuide.size() <= 800 &&
+        data.applicationMethod is string && data.applicationMethod.size() >= 2 && data.applicationMethod.size() <= 800 &&
+        data.isOrganic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data, notifIdParam) {
+      return data.keys().hasAll([
+          'id', 'targetUid', 'title', 'message', 'category', 'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'targetUid', 'title', 'message', 'category', 'createdBy', 'createdAt'
+        ]) &&
+        isValidId(data.id) && data.id == notifIdParam &&
+        data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 1000 &&
+        data.category in ['advisory', 'weather', 'scheme', 'subscription', 'order'] &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAiUsageLog(data, logIdParam) {
+      return data.keys().hasAll([
+          'id', 'uid', 'feature', 'language', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'feature', 'language', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.id) && data.id == logIdParam &&
+        isValidId(data.uid) &&
+        data.feature in ['crop_doctor', 'crop_recommendation', 'ai_assistant', 'mandi_search'] &&
+        isValidLanguage(data.language) &&
+        data.status in ['success', 'error'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+        listVal.size() >= 1 &&
+        listVal.size() <= maxItems &&
+        listVal[0] is string &&
+        listVal[0].size() <= maxItemLen;
+    }
+
+    function isValidSchemeCore(data, schemeIdParam) {
+      return data.keys().hasAll([
+          'id', 'name', 'nameHi', 'governmentLevel', 'stateName', 'districts', 'crops',
+          'ministry', 'ministryHi', 'category', 'schemeStatus', 'applicationStart',
+          'applicationStartHi', 'applicationDeadline', 'applicationDeadlineHi', 'deadlineIso',
+          'benefitSummary', 'benefitSummaryHi', 'eligibility', 'eligibilityHi', 'notEligible',
+          'notEligibleHi', 'requiredDocuments', 'requiredDocumentsHi', 'howToApply', 'howToApplyHi',
+          'officialUrl', 'applyUrl', 'statusCheckUrl', 'sourceName', 'lastUpdated',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'nameHi', 'governmentLevel', 'stateName', 'districts', 'crops',
+          'ministry', 'ministryHi', 'category', 'schemeStatus', 'applicationStart',
+          'applicationStartHi', 'applicationDeadline', 'applicationDeadlineHi', 'deadlineIso',
+          'benefitSummary', 'benefitSummaryHi', 'eligibility', 'eligibilityHi', 'notEligible',
+          'notEligibleHi', 'requiredDocuments', 'requiredDocumentsHi', 'howToApply', 'howToApplyHi',
+          'officialUrl', 'applyUrl', 'statusCheckUrl', 'sourceName', 'lastUpdated',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == schemeIdParam &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 180 &&
+        data.nameHi is string && data.nameHi.size() >= 2 && data.nameHi.size() <= 180 &&
+        data.governmentLevel in ['Central', 'State'] &&
+        data.stateName is string && data.stateName.size() >= 2 && data.stateName.size() <= 80 &&
+        data.category in ['Income Support', 'Crop Insurance', 'Credit & Loan', 'Subsidy & Soil', 'Mechanization', 'Seeds & Inputs'] &&
+        data.schemeStatus in ['active', 'new', 'upcoming', 'closed'];
+    }
+
+    function isValidSchemeDetails(data) {
+      return isValidStringList(data.districts, 45, 80) &&
+        isValidStringList(data.crops, 20, 60) &&
+        data.ministry is string && data.ministry.size() >= 2 && data.ministry.size() <= 160 &&
+        data.ministryHi is string && data.ministryHi.size() >= 2 && data.ministryHi.size() <= 160 &&
+        data.applicationStart is string && data.applicationStart.size() >= 1 && data.applicationStart.size() <= 200 &&
+        data.applicationStartHi is string && data.applicationStartHi.size() >= 1 && data.applicationStartHi.size() <= 200 &&
+        data.applicationDeadline is string && data.applicationDeadline.size() >= 1 && data.applicationDeadline.size() <= 240 &&
+        data.applicationDeadlineHi is string && data.applicationDeadlineHi.size() >= 1 && data.applicationDeadlineHi.size() <= 240 &&
+        data.deadlineIso is string && data.deadlineIso.size() <= 20 &&
+        data.benefitSummary is string && data.benefitSummary.size() >= 2 && data.benefitSummary.size() <= 800 &&
+        data.benefitSummaryHi is string && data.benefitSummaryHi.size() >= 2 && data.benefitSummaryHi.size() <= 800;
+    }
+
+    function isValidSchemeListsAndUrls(data) {
+      return isValidStringList(data.eligibility, 15, 300) &&
+        isValidStringList(data.eligibilityHi, 15, 300) &&
+        isValidStringList(data.notEligible, 15, 300) &&
+        isValidStringList(data.notEligibleHi, 15, 300) &&
+        isValidStringList(data.requiredDocuments, 15, 200) &&
+        isValidStringList(data.requiredDocumentsHi, 15, 200) &&
+        isValidStringList(data.howToApply, 15, 300) &&
+        isValidStringList(data.howToApplyHi, 15, 300) &&
+        data.officialUrl is string && data.officialUrl.size() >= 8 && data.officialUrl.size() <= 300 &&
+        data.officialUrl.matches('^https://.*') &&
+        data.applyUrl is string && data.applyUrl.size() >= 8 && data.applyUrl.size() <= 300 &&
+        data.applyUrl.matches('^https://.*') &&
+        data.statusCheckUrl is string && data.statusCheckUrl.size() >= 8 && data.statusCheckUrl.size() <= 300 &&
+        data.statusCheckUrl.matches('^https://.*') &&
+        data.sourceName is string && data.sourceName.size() >= 2 && data.sourceName.size() <= 160 &&
+        data.lastUpdated is string && data.lastUpdated.size() >= 4 && data.lastUpdated.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGovtScheme(data, schemeIdParam) {
+      return isValidSchemeCore(data, schemeIdParam) &&
+        isValidSchemeDetails(data) &&
+        isValidSchemeListsAndUrls(data);
+    }
+
+    // 4. Collection Rules
+
+    // Admins Registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminRecord(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Farmer Profiles (PII Isolated to Owner or Admin)
+    match /farmers/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isOwner(uid) &&
+        isValidFarmerProfile(incoming(), uid) &&
+        incoming().uid == request.auth.uid &&
+        incoming().subscriptionStatus == 'free' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isSignedIn() &&
+        isValidFarmerProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            (
+              // Action: Update personal farm details
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'fullName', 'mobile', 'state', 'district', 'village', 'language',
+                'landSizeAcres', 'soilType', 'mainCrops', 'farmLat', 'farmLng',
+                'locationGranted', 'updatedAt'
+              ]) ||
+              // Action: Update AI daily usage counter
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'aiChecksToday', 'aiLastCheckDate', 'updatedAt'
+              ]) ||
+              // Action: Activate or cancel subscription
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'subscriptionStatus', 'subscriptionPlan', 'subscriptionExpiresAt', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Subscription Payments
+    match /subscriptions/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isValidId(paymentId) &&
+        isSignedIn() &&
+        isValidSubscriptionPayment(incoming(), paymentId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().amountInr == 21 &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(paymentId) &&
+        isSignedIn() &&
+        isValidSubscriptionPayment(incoming(), paymentId) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().uid == request.auth.uid &&
+            existing().status == 'active' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    // AI Crop Doctor Saved Diagnoses
+    match /diagnoses/{diagnosisId} {
+      allow get: if isValidId(diagnosisId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isValidId(diagnosisId) &&
+        isSignedIn() &&
+        isValidDiagnosis(incoming(), diagnosisId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(diagnosisId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+    }
+
+    // Saved Profit Calculations
+    match /profitCalculations/{calcId} {
+      allow get: if isValidId(calcId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isValidId(calcId) &&
+        isSignedIn() &&
+        isValidProfitCalc(incoming(), calcId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(calcId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+    }
+
+    // Agriculture Store Products (Public Catalog Read, Admin Write)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) &&
+        isAdmin() &&
+        isValidStoreProduct(incoming(), productId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) &&
+        isAdmin() &&
+        isValidStoreProduct(incoming(), productId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Store Orders
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isValidId(orderId) &&
+        isSignedIn() &&
+        isValidStoreOrder(incoming(), orderId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().orderStatus == 'placed' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) &&
+        isSignedIn() &&
+        isValidStoreOrder(incoming(), orderId) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().uid == request.auth.uid &&
+            existing().orderStatus == 'placed' &&
+            incoming().orderStatus == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'trackingNote', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Customer Support & Complaints
+    match /complaints/{complaintId} {
+      allow get: if isValidId(complaintId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isValidId(complaintId) &&
+        isSignedIn() &&
+        isValidComplaint(incoming(), complaintId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().adminResponse == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(complaintId) &&
+        isAdmin() &&
+        isValidComplaint(incoming(), complaintId) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(complaintId) && isAdmin();
+    }
+
+    // Fertilizer & Seed Guides (Public Read, Admin Write)
+    match /guides/{guideId} {
+      allow get: if isValidId(guideId);
+      allow list: if true;
+      allow create: if isValidId(guideId) &&
+        isAdmin() &&
+        isValidAgriGuide(incoming(), guideId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(guideId) &&
+        isAdmin() &&
+        isValidAgriGuide(incoming(), guideId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(guideId) && isAdmin();
+    }
+
+    // Government Schemes for Farmers (Public Read, Admin Write)
+    match /schemes/{schemeId} {
+      allow get: if isValidId(schemeId);
+      allow list: if true;
+      allow create: if isValidId(schemeId) &&
+        isAdmin() &&
+        isValidGovtScheme(incoming(), schemeId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(schemeId) &&
+        isAdmin() &&
+        isValidGovtScheme(incoming(), schemeId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(schemeId) && isAdmin();
+    }
+
+    // Notifications & Broadcasts
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (isAdmin() || (isSignedIn() && (existing().targetUid == 'all' || existing().targetUid == request.auth.uid)));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.targetUid == 'all' || resource.data.targetUid == request.auth.uid);
+      allow create: if isValidId(notifId) &&
+        isAdmin() &&
+        isValidNotification(incoming(), notifId) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
+    // AI Usage Logs
+    match /aiUsageLogs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isValidId(logId) &&
+        isSignedIn() &&
+        isValidAiUsageLog(incoming(), logId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+  }
+}

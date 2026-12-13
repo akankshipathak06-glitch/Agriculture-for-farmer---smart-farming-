@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Private farmer profile, farm metadata, and subscription status",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "village": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "language": { "type": "string", "enum": ["en", "hi", "bho", "mr", "pa"] },
+        "landSizeAcres": { "type": "number" },
+        "soilType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "mainCrops": { "type": "array" },
+        "farmLat": { "type": "number" },
+        "farmLng": { "type": "number" },
+        "locationGranted": { "type": "boolean" },
+        "subscriptionStatus": { "type": "string", "enum": ["free", "active", "cancelled"] },
+        "subscriptionPlan": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "subscriptionExpiresAt": { "type": "string", "maxLength": 40 },
+        "aiChecksToday": { "type": "integer" },
+        "aiLastCheckDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "state", "district", "language", "landSizeAcres", "soilType", "mainCrops", "subscriptionStatus", "aiChecksToday", "createdAt", "updatedAt"]
+    },
+    "SubscriptionPayment": {
+      "title": "SubscriptionPayment",
+      "description": "Farmer ₹21/month subscription payment record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "planName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "amountInr": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Card", "NetBanking"] },
+        "transactionRef": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "cancelled", "expired"] },
+        "periodStart": { "type": "string", "maxLength": 40 },
+        "periodEnd": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "farmerName", "planName", "amountInr", "paymentMethod", "transactionRef", "status", "periodStart", "periodEnd", "createdAt", "updatedAt"]
+    },
+    "DiagnosisRecord": {
+      "title": "DiagnosisRecord",
+      "description": "Saved AI Crop Doctor diagnosis report",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "issueDetected": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "confidence": { "type": "number" },
+        "severity": { "type": "string", "enum": ["low", "moderate", "high"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "treatment": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "safeDosage": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "expertNeeded": { "type": "boolean" },
+        "language": { "type": "string", "enum": ["en", "hi", "bho", "mr", "pa"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "cropName", "issueDetected", "confidence", "severity", "summary", "treatment", "safeDosage", "expertNeeded", "language", "createdAt"]
+    },
+    "ProfitCalculation": {
+      "title": "ProfitCalculation",
+      "description": "Saved farming profit calculator estimate",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "landSizeAcres": { "type": "number" },
+        "totalInvestment": { "type": "number" },
+        "estimatedProductionQtl": { "type": "number" },
+        "expectedPricePerQtl": { "type": "number" },
+        "totalRevenue": { "type": "number" },
+        "estimatedProfit": { "type": "number" },
+        "breakEvenPrice": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "cropName", "landSizeAcres", "totalInvestment", "estimatedProductionQtl", "expectedPricePerQtl", "totalRevenue", "estimatedProfit", "breakEvenPrice", "createdAt"]
+    },
+    "StoreProduct": {
+      "title": "StoreProduct",
+      "description": "Compliant agriculture store product listing",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "nameHi": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["seeds", "fertilizers", "pesticides", "organic", "equipment", "irrigation"] },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sellerLicenseNo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "registrationCode": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priceInr": { "type": "number" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "stockQty": { "type": "integer" },
+        "imageKey": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "descriptionHi": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "complianceVerified": { "type": "boolean" },
+        "inStock": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "nameHi", "category", "sellerName", "sellerLicenseNo", "registrationCode", "priceInr", "unit", "stockQty", "imageKey", "description", "descriptionHi", "complianceVerified", "inStock", "createdAt", "updatedAt"]
+    },
+    "StoreOrder": {
+      "title": "StoreOrder",
+      "description": "Farmer agriculture store purchase order",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 6, "maxLength": 20 },
+        "deliveryAddress": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "pincode": { "type": "string", "minLength": 6, "maxLength": 10 },
+        "itemsSummary": { "type": "array" },
+        "totalInr": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Card", "COD"] },
+        "paymentStatus": { "type": "string", "enum": ["paid", "pending_cod", "refunded"] },
+        "orderStatus": { "type": "string", "enum": ["placed", "packed", "dispatched", "delivered", "cancelled"] },
+        "trackingNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "farmerName", "mobile", "deliveryAddress", "state", "district", "pincode", "itemsSummary", "totalInr", "paymentMethod", "paymentStatus", "orderStatus", "trackingNote", "createdAt", "updatedAt"]
+    },
+    "CustomerComplaint": {
+      "title": "CustomerComplaint",
+      "description": "Farmer support ticket or store complaint",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 4, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "adminResponse": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "farmerName", "subject", "message", "status", "adminResponse", "createdAt", "updatedAt"]
+    },
+    "AgriGuide": {
+      "title": "AgriGuide",
+      "description": "Admin-managed fertilizer and seed advisory guide",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "titleHi": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["organic", "chemical", "npk", "micronutrients", "seeds", "schedule"] },
+        "crop": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "npkRatio": { "type": "string", "maxLength": 40 },
+        "scheduleSummary": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "dosageGuide": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "applicationMethod": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "isOrganic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "titleHi", "category", "crop", "npkRatio", "scheduleSummary", "dosageGuide", "applicationMethod", "isOrganic", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Admin broadcast or farmer alert",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["advisory", "weather", "scheme", "subscription", "order"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetUid", "title", "message", "category", "createdBy", "createdAt"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "AI usage telemetry for admin monitoring",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "feature": { "type": "string", "enum": ["crop_doctor", "crop_recommendation", "ai_assistant", "mandi_search"] },
+        "language": { "type": "string", "enum": ["en", "hi", "bho", "mr", "pa"] },
+        "status": { "type": "string", "enum": ["success", "error"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "feature", "language", "status", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin UID entry",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "GovtScheme": {
+      "title": "GovtScheme",
+      "description": "Verified Central & State Government farming scheme record managed by Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "nameHi": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "governmentLevel": { "type": "string", "enum": ["Central", "State"] },
+        "stateName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "districts": { "type": "array" },
+        "crops": { "type": "array" },
+        "ministry": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "ministryHi": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Income Support", "Crop Insurance", "Credit & Loan", "Subsidy & Soil", "Mechanization", "Seeds & Inputs"] },
+        "schemeStatus": { "type": "string", "enum": ["active", "new", "upcoming", "closed"] },
+        "applicationStart": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "applicationStartHi": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "applicationDeadline": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "applicationDeadlineHi": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "deadlineIso": { "type": "string", "maxLength": 20 },
+        "benefitSummary": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "benefitSummaryHi": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "eligibility": { "type": "array" },
+        "eligibilityHi": { "type": "array" },
+        "notEligible": { "type": "array" },
+        "notEligibleHi": { "type": "array" },
+        "requiredDocuments": { "type": "array" },
+        "requiredDocumentsHi": { "type": "array" },
+        "howToApply": { "type": "array" },
+        "howToApplyHi": { "type": "array" },
+        "officialUrl": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "applyUrl": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "statusCheckUrl": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "sourceName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "lastUpdated": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "nameHi", "governmentLevel", "stateName", "districts", "crops",
+        "ministry", "ministryHi", "category", "schemeStatus", "applicationStart",
+        "applicationStartHi", "applicationDeadline", "applicationDeadlineHi", "deadlineIso",
+        "benefitSummary", "benefitSummaryHi", "eligibility", "eligibilityHi", "notEligible",
+        "notEligibleHi", "requiredDocuments", "requiredDocumentsHi", "howToApply", "howToApplyHi",
+        "officialUrl", "applyUrl", "statusCheckUrl", "sourceName", "lastUpdated", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role assignment documents"
+    },
+    "/farmers/{uid}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Farmer profile & subscription state (PII isolated to owner & admin)"
+    },
+    "/subscriptions/{paymentId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPayment" },
+      "description": "₹21/month subscription payments & history"
+    },
+    "/diagnoses/{diagnosisId}": {
+      "schema": { "$ref": "#/entities/DiagnosisRecord" },
+      "description": "Saved AI Crop Doctor diagnosis reports"
+    },
+    "/profitCalculations/{calcId}": {
+      "schema": { "$ref": "#/entities/ProfitCalculation" },
+      "description": "Saved farming profit calculator estimates"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/StoreProduct" },
+      "description": "Verified Agriculture Store products"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StoreOrder" },
+      "description": "Farmer Agriculture Store orders"
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/CustomerComplaint" },
+      "description": "Customer complaints and support tickets"
+    },
+    "/guides/{guideId}": {
+      "schema": { "$ref": "#/entities/AgriGuide" },
+      "description": "Admin-curated fertilizer & seed guides"
+    },
+    "/schemes/{schemeId}": {
+      "schema": { "$ref": "#/entities/GovtScheme" },
+      "description": "Admin-published Central & State Government farming schemes"
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Admin advisories and farmer notifications"
+    },
+    "/aiUsageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "AI endpoint usage monitoring logs"
+    }
+  }
+}

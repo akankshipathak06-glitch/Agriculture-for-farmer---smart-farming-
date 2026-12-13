@@ -1,0 +1,6 @@
+{
+  "name": "Agriculture for Farmer – Smart Farming",
+  "description": "Smart Farming, Better Harvest, Higher Profit. AI crop disease detection in Hindi, English, and Bhojpuri, live weather, mandi prices, fertilizer and seed guides, smart crop recommendations, profit calculator, verified agriculture store, and government schemes for Indian farmers.",
+  "requestFramePermissions": ["camera", "geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
